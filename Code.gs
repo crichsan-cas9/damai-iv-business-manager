@@ -1,0 +1,119 @@
+/** Damai IV Business Manager - Google Sheets API
+ * Install: Extensions > Apps Script, paste this file, save, deploy as Web App.
+ * The endpoint uses JSONP so it can be called from a static Vercel site without CORS preflight.
+ */
+const SHEETS = {
+  transactions: ['id','date','type','description','amount','account','toAccount','channel','qty','category','note','createdAt'],
+  shopping: ['id','date','name','qty','unit','cost','note','status','createdAt'],
+  products: ['id','name','unit','stock','minStock','price','updatedAt'],
+  debts: ['id','kind','name','amount','remaining','date','due','note','status','createdAt'],
+  settlements: ['id','debtId','date','amount','createdAt']
+};
+function doGet(e) {
+  const p = e && e.parameter ? e.parameter : {};
+  const callback = String(p.callback || '');
+  let result;
+  try {
+    const payload = p.payload ? JSON.parse(p.payload) : {};
+    result = route_(String(p.action || 'bootstrap'), payload);
+  } catch (err) {
+    result = { ok:false, error:String(err && err.message ? err.message : err) };
+  }
+  const json = JSON.stringify(result);
+  if (callback && /^[A-Za-z_$][\w$]*$/.test(callback)) {
+    return ContentService.createTextOutput(callback + '(' + json + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) { return doGet(e); }
+function route_(action, p) {
+  ensureSheets_();
+  switch (action) {
+    case 'initialize': return {ok:true, message:'Database siap', data:readAll_()};
+    case 'bootstrap': return {ok:true, data:readAll_()};
+    case 'saveTransaction': return {ok:true, row:append_('transactions', Object.assign({id:id_(),createdAt:new Date().toISOString()},p))};
+    case 'updateTransaction': updateById_('transactions',p.id,withoutKeys_(p,['id'])); return {ok:true};
+    case 'deleteTransaction': deleteById_('transactions',p.id); return {ok:true};
+    case 'saveShopping': return {ok:true, row:append_('shopping', Object.assign({id:id_(),status:'Belum dibeli',createdAt:new Date().toISOString()},p))};
+    case 'updateShopping': updateById_('shopping',p.id,withoutKeys_(p,['id'])); return {ok:true};
+    case 'deleteShopping': deleteById_('shopping',p.id); return {ok:true};
+    case 'saveProduct': return {ok:true, row:append_('products',Object.assign({id:id_(),updatedAt:new Date().toISOString()},p))};
+    case 'stockMove': return stockMove_(p);
+    case 'saveDebt': return {ok:true,row:append_('debts',Object.assign({id:id_(),remaining:Number(p.amount)||0,status:'Belum lunas',createdAt:new Date().toISOString()},p))};
+    case 'settleDebt': return settleDebt_(p);
+    default: throw new Error('Aksi tidak dikenal: '+action);
+  }
+}
+function ensureSheets_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.keys(SHEETS).forEach(name => {
+    let sh = ss.getSheetByName(name);
+    if (!sh) sh = ss.insertSheet(name);
+    if (sh.getLastRow() === 0) {
+      sh.getRange(1,1,1,SHEETS[name].length).setValues([SHEETS[name]]);
+      sh.setFrozenRows(1);
+      sh.getRange(1,1,1,SHEETS[name].length).setFontWeight('bold').setBackground('#244d3b').setFontColor('#ffffff');
+      sh.autoResizeColumns(1,SHEETS[name].length);
+    }
+  });
+}
+function readAll_() {
+  const out = {};
+  Object.keys(SHEETS).forEach(name => {
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+    const values = sh.getDataRange().getValues();
+    const headers = values.shift() || [];
+    out[name] = values.filter(r => r.some(v => v !== '' && v !== null)).map(r => {
+      const o={}; headers.forEach((h,i)=>o[h]=r[i] instanceof Date ? Utilities.formatDate(r[i],Session.getScriptTimeZone(),'yyyy-MM-dd') : r[i]);
+      return o;
+    });
+  });
+  return out;
+}
+function append_(name,obj) {
+  const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  const headers=SHEETS[name];
+  const row=headers.map(h=>obj[h]===undefined?'':obj[h]);
+  sh.appendRow(row); return obj;
+}
+function updateById_(name,id,changes) {
+  const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name), vals=sh.getDataRange().getValues(), headers=vals[0];
+  const idCol=headers.indexOf('id');
+  for(let r=1;r<vals.length;r++) if(String(vals[r][idCol])===String(id)) {
+    Object.keys(changes).forEach(k=>{const c=headers.indexOf(k);if(c>=0)sh.getRange(r+1,c+1).setValue(changes[k]);}); return;
+  }
+  throw new Error('Data tidak ditemukan');
+}
+function withoutKeys_(obj,keys){const out={};Object.keys(obj||{}).forEach(k=>{if(keys.indexOf(k)===-1)out[k]=obj[k];});return out;}
+function deleteById_(name,id) {
+  const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name), vals=sh.getDataRange().getValues(), headers=vals[0]||[];
+  const idCol=headers.indexOf('id');
+  if(idCol<0)throw new Error('Kolom ID tidak ditemukan');
+  for(let r=1;r<vals.length;r++) if(String(vals[r][idCol])===String(id)) { sh.deleteRow(r+1); return true; }
+  throw new Error('Data tidak ditemukan');
+}
+function stockMove_(p) {
+  const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('products'), vals=sh.getDataRange().getValues(), h=vals[0];
+  const idCol=h.indexOf('id'),stockCol=h.indexOf('stock'),updatedCol=h.indexOf('updatedAt');
+  for(let r=1;r<vals.length;r++) if(String(vals[r][idCol])===String(p.id)) {
+    let current=Number(vals[r][stockCol])||0,qty=Number(p.qty)||0;
+    if(p.movement==='Masuk')current+=qty; else if(p.movement==='Keluar')current-=qty; else current=qty;
+    if(current<0)throw new Error('Stok tidak boleh negatif');
+    sh.getRange(r+1,stockCol+1).setValue(current);sh.getRange(r+1,updatedCol+1).setValue(new Date().toISOString());
+    return {ok:true,stock:current};
+  }
+  throw new Error('Bahan tidak ditemukan');
+}
+function settleDebt_(p) {
+  const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('debts'), vals=sh.getDataRange().getValues(), h=vals[0];
+  const idCol=h.indexOf('id'),remainingCol=h.indexOf('remaining'),statusCol=h.indexOf('status');
+  for(let r=1;r<vals.length;r++) if(String(vals[r][idCol])===String(p.id)) {
+    const remaining=Number(vals[r][remainingCol])||0, amount=Number(p.amount)||0;
+    if(amount<=0||amount>remaining)throw new Error('Nominal pelunasan tidak valid');
+    const next=remaining-amount;sh.getRange(r+1,remainingCol+1).setValue(next);sh.getRange(r+1,statusCol+1).setValue(next===0?'Lunas':'Belum lunas');
+    append_('settlements',{id:id_(),debtId:p.id,date:p.date||new Date(),amount,createdAt:new Date().toISOString()});
+    return {ok:true,remaining:next};
+  }
+  throw new Error('Utang/piutang tidak ditemukan');
+}
+function id_(){return Utilities.getUuid();}
