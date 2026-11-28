@@ -26,8 +26,15 @@ function normalizeDateValue(value){
 const dateLabel = d => {
   const iso=normalizeDateValue(d);
   if(!iso) return '-';
-  const [y,m,day]=iso.split('-').map(Number);
-  return new Date(y,m-1,day).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'});
+  // Format date-only values as text; do not construct a JS Date,
+  // because the browser's local timezone can shift the calendar day.
+  const parts=iso.split('-');
+  if(parts.length!==3) return '-';
+  const [y,m,day]=parts;
+  const months=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  const monthIndex=Number(m)-1;
+  if(!y || monthIndex<0 || monthIndex>11 || !day) return '-';
+  return `${Number(day)} ${months[monthIndex]} ${y}`;
 };
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sum = (arr,fn) => arr.reduce((a,x)=>a+(Number(fn(x))||0),0);
