@@ -1,6 +1,6 @@
 /** Damai IV Business Manager - Google Sheets API
  * Install: Extensions > Apps Script, paste this file, save, deploy as Web App.
- * The endpoint uses JSONP so it can be called from a static Vercel site without CORS preflight.
+ * JSONP endpoint for static Vercel frontend.
  */
 const SHEETS = {
   transactions: ['id','date','type','description','amount','account','toAccount','channel','qty','category','note','createdAt'],
@@ -9,6 +9,14 @@ const SHEETS = {
   debts: ['id','kind','name','amount','remaining','date','due','note','status','createdAt'],
   settlements: ['id','debtId','date','amount','createdAt']
 };
+
+const DATE_FIELDS = {
+  transactions: ['date'],
+  shopping: ['date'],
+  debts: ['date','due'],
+  settlements: ['date']
+};
+
 function doGet(e) {
   const p = e && e.parameter ? e.parameter : {};
   const callback = String(p.callback || '');
@@ -26,6 +34,7 @@ function doGet(e) {
   return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
 function doPost(e) { return doGet(e); }
+
 function route_(action, p) {
   ensureSheets_();
   switch (action) {
@@ -57,19 +66,68 @@ function ensureSheets_() {
     }
   });
 }
+
+/**
+ * Read date columns with getDisplayValues(), not Date objects from getValues().
+ * This avoids timezone conversion shifting a date-only cell by one day.
+ * Other fields continue using getValues() to preserve numbers and types.
+ */
 function readAll_() {
   const out = {};
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
   Object.keys(SHEETS).forEach(name => {
-    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
-    const values = sh.getDataRange().getValues();
+    const sh = ss.getSheetByName(name);
+    const range = sh.getDataRange();
+    const values = range.getValues();
+    const displayed = range.getDisplayValues();
     const headers = values.shift() || [];
-    out[name] = values.filter(r => r.some(v => v !== '' && v !== null)).map(r => {
-      const o={}; headers.forEach((h,i)=>o[h]=r[i] instanceof Date ? Utilities.formatDate(r[i],Session.getScriptTimeZone(),'yyyy-MM-dd') : r[i]);
-      return o;
-    });
+    displayed.shift();
+
+    out[name] = values
+      .map((row, rowIndex) => {
+        if (!row.some(v => v !== '' && v !== null)) return null;
+        const o = {};
+        headers.forEach((h, colIndex) => {
+          const v = row[colIndex];
+          if ((DATE_FIELDS[name] || []).includes(h)) {
+            // Use the visible spreadsheet value to preserve its calendar date.
+            o[h] = normalizeSheetDate_(displayed[rowIndex][colIndex], v);
+          } else {
+            o[h] = v;
+          }
+        });
+        return o;
+      })
+      .filter(Boolean);
   });
   return out;
 }
+
+/**
+ * Convert a displayed Sheets date into YYYY-MM-DD without timezone math.
+ * Supports ISO (2026-11-26), Indonesian (26/11/2026), and Date fallback.
+ */
+function normalizeSheetDate_(displayValue, rawValue) {
+  const s = String(displayValue || '').trim();
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (m) return m[1] + '-' + pad2_(m[2]) + '-' + pad2_(m[3]);
+
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (m) return m[3] + '-' + pad2_(m[2]) + '-' + pad2_(m[1]);
+
+  if (rawValue instanceof Date && !isNaN(rawValue.getTime())) {
+    // Last-resort fallback: use UTC calendar components, not local formatting.
+    return rawValue.getUTCFullYear() + '-' +
+      pad2_(rawValue.getUTCMonth() + 1) + '-' +
+      pad2_(rawValue.getUTCDate());
+  }
+
+  // Date cells that are blank remain blank; do not substitute today's date.
+  return s;
+}
+function pad2_(v) { return String(v).padStart(2, '0'); }
+
 function append_(name,obj) {
   const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
   const headers=SHEETS[name];
