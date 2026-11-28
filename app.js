@@ -1,6 +1,5 @@
 const $ = s => document.querySelector(s);
-const CENTRAL_ENDPOINT = String(window.DAMAI_CONFIG?.endpoint || '').trim();
-const state = {page:'dashboard', data:{transactions:[],shopping:[],products:[],debts:[],settlements:[],settings:{}}, endpoint:CENTRAL_ENDPOINT || localStorage.getItem('damai_endpoint')||'', refreshTimer:null, syncing:false, lastSnapshot:''};
+const state = {page:'dashboard', data:{transactions:[],shopping:[],products:[],debts:[],settings:{}}, endpoint:localStorage.getItem('damai_endpoint')||'', refreshTimer:null};
 const rupiah = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
 const today = () => new Date().toLocaleDateString('en-CA');
 function normalizeDateValue(value){
@@ -43,33 +42,7 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show'
 function setConnected(ok,msg){$('#connDot').classList.toggle('online',ok);$('#connText').textContent=msg|| (ok?'Terhubung ke Google Sheets':'Belum terhubung')}
 function jsonp(params){return new Promise((resolve,reject)=>{const cb='damai_cb_'+Date.now()+'_'+Math.floor(Math.random()*9999);const script=document.createElement('script');const timer=setTimeout(()=>{cleanup();reject(new Error('Waktu koneksi habis. Periksa URL Apps Script dan akses deployment.'))},25000);function cleanup(){clearTimeout(timer);delete window[cb];script.remove()}window[cb]=data=>{cleanup();if(data&&data.ok===false)reject(new Error(data.error||'Permintaan gagal'));else resolve(data)};params.callback=cb;script.src=state.endpoint+(state.endpoint.includes('?')?'&':'?')+new URLSearchParams(params).toString();script.onerror=()=>{cleanup();reject(new Error('Tidak dapat menghubungi Apps Script. Pastikan URL deployment benar dan akses disetel Anyone.'))};document.body.appendChild(script)})}
 async function api(action,payload={}){if(!state.endpoint)throw new Error('URL Google Apps Script belum diatur. Buka Pengaturan.');return jsonp({action,payload:JSON.stringify(payload)})}
-async function loadData(showToast=false){
-  if(state.syncing)return;
-  state.syncing=true;
-  try{
-    const d=await api('bootstrap');
-    const next={...state.data,...(d.data||{})};
-    const snapshot=JSON.stringify(next);
-    const changed=snapshot!==state.lastSnapshot;
-    state.data=next;
-    state.lastSnapshot=snapshot;
-    const stamp=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-    setConnected(true,`Tersinkron · ${stamp}`);
-    if(changed)render();
-    if(showToast)toast('Data berhasil disinkronkan');
-  }catch(e){
-    setConnected(false,'Sinkronisasi terputus');
-    if(showToast)toast(e.message);
-    if(!state.endpoint)renderSettings();
-  }finally{state.syncing=false}
-}
-function startRealtimeSync(){
-  if(state.refreshTimer)clearInterval(state.refreshTimer);
-  // Polling ringan setiap 10 detik: perubahan dari perangkat lain muncul tanpa refresh manual.
-  state.refreshTimer=setInterval(()=>{
-    if(state.endpoint && document.visibilityState==='visible' && !$('#modalBackdrop')?.classList.contains('show'))loadData(false);
-  },10000);
-}
+async function loadData(showToast=false){try{const d=await api('bootstrap');state.data={...state.data,...d.data};setConnected(true);render();if(showToast)toast('Data berhasil diperbarui')}catch(e){setConnected(false,'Belum tersambung');if(showToast)toast(e.message);if(!state.endpoint)renderSettings()}}
 function nav(page){state.page=page;$('#sidebar').classList.remove('open');document.querySelectorAll('.nav-item[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));const titles={dashboard:'Dashboard',sales:'Penjualan',expenses:'Belanja & Pengeluaran',inventory:'Stok & Bahan Baku',debts:'Utang & Piutang',finance:'Keuangan',reports:'Laporan',settings:'Pengaturan'};$('#pageTitle').textContent=titles[page]||'Dashboard';render()}
 function render(){if(!state.endpoint){renderSettings(true);return}const pages={dashboard:renderDashboard,sales:renderSales,expenses:renderExpenses,inventory:renderInventory,debts:renderDebts,finance:renderFinance,reports:renderReports,settings:renderSettings};(pages[state.page]||renderDashboard)()}
 function metric(label,value,note,icon){return `<div class="card"><div class="metric-label">${label}<span class="metric-icon">${icon}</span></div><div class="metric-value">${rupiah(value)}</div><div class="metric-note">${note||''}</div></div>`}
@@ -190,7 +163,7 @@ function exportReportPDF(){
   if(!win){toast('Pop-up diblokir. Izinkan pop-up untuk mengunduh PDF.');return}
   win.document.open();win.document.write(doc);win.document.close();
 }
-function renderSettings(first=false){$('#content').innerHTML=`<div class="setup-box"><div class="card"><h2>Database terpusat Damai IV</h2><p>Semua perangkat menggunakan satu URL Google Apps Script yang ditetapkan di file <span class="code-inline">config.js</span> pada GitHub. Setelah deployment, perangkat baru tidak perlu memasukkan URL secara manual.</p><div class="notice ${CENTRAL_ENDPOINT?'':'warn'}">${CENTRAL_ENDPOINT?'<b>Konfigurasi terpusat aktif.</b> URL database dibagikan ke semua perangkat melalui deployment Vercel.':'<b>Konfigurasi terpusat belum diisi.</b> Isi URL Apps Script satu kali di config.js, lalu commit ke GitHub.'}</div><div class="field"><label>URL database yang digunakan perangkat ini</label><input value="${esc(state.endpoint)}" readonly></div><div class="form-actions"><button class="btn btn-primary" onclick="loadData(true)">↻ Sinkronkan sekarang</button></div><div class="section-head"><h2>Status sinkronisasi</h2></div><p>Sinkronisasi otomatis berjalan setiap 10 detik saat aplikasi terbuka dan tab sedang aktif. Saat perangkat kembali aktif, aplikasi langsung mengambil data terbaru.</p><div class="notice">Gunakan alamat website Vercel yang sama pada laptop dan HP. Semua perubahan tersimpan ke spreadsheet pusat.</div><div class="section-head"><h2>Inisialisasi database</h2></div><p>Gunakan hanya jika tab database belum pernah dibuat.</p><button class="btn btn-light" onclick="initializeSheets()">Buat / periksa struktur Google Sheets</button></div></div>`;if(first)$('#pageTitle').textContent='Pengaturan awal'}
+function renderSettings(first=false){$('#content').innerHTML=`<div class="setup-box"><div class="card"><h2>Hubungkan Google Sheets</h2><p>Masukkan URL Web App dari Google Apps Script. URL biasanya berakhiran <span class="code-inline">/exec</span>. Setelah disimpan, aplikasi akan mengambil data dari spreadsheet.</p><div class="field"><label>URL Google Apps Script Web App</label><input id="endpointInput" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(state.endpoint)}"></div><div class="form-actions"><button class="btn btn-primary" onclick="saveEndpoint()">Simpan & hubungkan</button></div><div class="notice warn" style="margin-top:18px"><b>Belum punya URL Apps Script?</b><br>Buka file <span class="code-inline">Code.gs</span> di dalam ZIP, salin ke Google Apps Script, lalu deploy sebagai Web App dengan akses Anyone. Panduan lengkap ada di README.</div><div class="section-head"><h2>Inisialisasi database</h2></div><p>Setelah URL tersimpan, klik tombol ini satu kali untuk membuat tab database di Google Sheets.</p><button class="btn btn-light" onclick="initializeSheets()">Buat / periksa struktur Google Sheets</button></div></div>`;if(first)$('#pageTitle').textContent='Pengaturan awal'}
 function modal(title,body){$('#modal').innerHTML=`<button class="modal-close" onclick="closeModal()">✕</button><h2>${title}</h2>${body}`;$('#modalBackdrop').classList.add('show')}
 function closeModal(){$('#modalBackdrop').classList.remove('show')}
 function field(label,name,type='text',opts=null,required=true){return `<div class="field"><label>${label}</label>${opts?`<select name="${name}" ${required?'required':''}>${opts.map(o=>`<option value="${o.value??o}">${o.label??o}</option>`).join('')}</select>`:`<input name="${name}" type="${type}" ${required?'required':''} ${type==='number'?'min="0" step="any"':''}>`}</div>`}
@@ -242,8 +215,8 @@ function stockMove(id){const p=state.data.products.find(x=>x.id===id);modal('Per
 function openDebt(){modal('Catat utang / piutang',`<form id="dataForm" onsubmit="event.preventDefault();formSubmit('saveDebt')"><div class="form-grid">${field('Jenis','kind','text',['Piutang','Utang'])}${field('Nama customer / supplier','name')}${field('Nominal (Rp)','amount','number')}${field('Tanggal','date','date')}${field('Jatuh tempo','due','date',null,false)}${field('Keterangan','note','text',null,false)}</div><div class="form-actions"><button type="button" class="btn btn-light" onclick="closeModal()">Batal</button><button class="btn btn-primary">Simpan catatan</button></div></form>`);$('#dataForm [name=date]').value=today()}
 function settleDebt(id){const d=state.data.debts.find(x=>x.id===id);const n=prompt(`Masukkan nominal ${d.kind==='Piutang'?'penerimaan':'pembayaran'} (sisa ${rupiah(d.remaining)}):`,d.remaining);if(n===null)return;const amount=Number(n);if(!amount||amount<=0||amount>Number(d.remaining)){toast('Nominal tidak valid');return}api('settleDebt',{id,amount,date:today()}).then(()=>{toast('Pelunasan dicatat');loadData()}).catch(e=>toast(e.message))}
 function toggleShopping(id){const x=state.data.shopping.find(a=>a.id===id);api('updateShopping',{id,status:x.status==='Dibeli'?'Belum dibeli':'Dibeli'}).then(()=>loadData()).catch(e=>toast(e.message))}
-function saveEndpoint(){const v=$('#endpointInput').value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(v)){toast('URL harus berupa Web App Google Apps Script yang berakhiran /exec');return}state.endpoint=v;localStorage.setItem('damai_endpoint',v);toast('URL tersimpan pada browser ini. Untuk semua perangkat, isi config.js di GitHub.');loadData()}
+function saveEndpoint(){const v=$('#endpointInput').value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(v)){toast('URL harus berupa Web App Google Apps Script yang berakhiran /exec');return}state.endpoint=v;localStorage.setItem('damai_endpoint',v);toast('URL disimpan');loadData()}
 async function initializeSheets(){try{await api('initialize');toast('Database Google Sheets siap digunakan');loadData()}catch(e){toast(e.message)}}
 function exportReport(){const date=$('#reportDate')?.value||today();const rows=reportRowsForDate(date);const totals=reportTotals(rows);const csv=[['LAPORAN AYAM GORENG BAWANG PUTIH DAMAI IV'],['Tanggal',reportDateLong(date)],['Total penjualan',totals.sales],['Total belanja',totals.spend],['Selisih tercatat',totals.difference],[],['Tanggal','Jenis','Keterangan','Rekening','Nominal','Catatan'],...rows.map(t=>[t.date,t.type,t.description,t.account,t.amount,t.note])].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');download(csv,`rekap-damai-iv-${date}.csv`,'text/csv;charset=utf-8;')}
 function download(content,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+content],{type}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
-document.querySelectorAll('.nav-item[data-page]').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.page)));$('#refreshBtn').addEventListener('click',()=>loadData(true));$('#menuToggle').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));$('#modalBackdrop').addEventListener('click',e=>{if(e.target.id==='modalBackdrop')closeModal()});$('#todayLabel').textContent=new Date().toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'});window.addEventListener('focus',()=>{if(state.endpoint)loadData()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.endpoint)loadData()});if(state.endpoint){loadData();startRealtimeSync()}else renderSettings(true);
+document.querySelectorAll('.nav-item[data-page]').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.page)));$('#refreshBtn').addEventListener('click',()=>loadData(true));$('#menuToggle').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));$('#modalBackdrop').addEventListener('click',e=>{if(e.target.id==='modalBackdrop')closeModal()});$('#todayLabel').textContent=new Date().toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'});window.addEventListener('focus',()=>{if(state.endpoint)loadData()});if(state.endpoint)loadData();else renderSettings(true);setInterval(()=>{if(state.endpoint&&document.visibilityState==='visible')loadData()},60000);
