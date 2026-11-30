@@ -78,7 +78,97 @@ function balances(){const b={Grab:0,Shopee:0,Cash:0};state.data.transactions.for
 function renderDashboard(){const tx=todayTx(),sales=sum(tx.filter(t=>t.type==='sale'),t=>t.amount),expenses=sum(tx.filter(t=>['expense','purchase'].includes(t.type)),t=>t.amount),b=balances(),total=Object.values(b).reduce((a,x)=>a+x,0),receivable=sum(state.data.debts.filter(d=>d.kind==='Piutang'&&d.status!=='Lunas'),d=>d.remaining),payable=sum(state.data.debts.filter(d=>d.kind==='Utang'&&d.status!=='Lunas'),d=>d.remaining);$('#content').innerHTML=`<div class="grid cards">${metric('Total saldo tersedia',total,'Grab + Shopee + Cash','◉')}${metric('Penjualan hari ini',sales,`${todayTx('sale').length} transaksi`,'↗')}${metric('Belanja hari ini',expenses,`${todayTx().filter(t=>['expense','purchase'].includes(t.type)).length} transaksi`,'🛒')}${metric('Estimasi selisih hari ini',sales-expenses,'Penjualan dikurangi belanja tercatat','⌁')}</div><div class="section-head"><div><h2>Saldo rekening</h2><p>Ringkasan saldo berdasarkan transaksi yang dicatat</p></div><button class="btn btn-light" onclick="nav('finance')">Kelola keuangan →</button></div><div class="grid cards">${['Grab','Shopee','Cash'].map(k=>`<div class="card"><div class="metric-label">${k==='Grab'?'Grab Merchant':k==='Shopee'?'Shopee Merchant':'Cash / Tunai'}</div><div class="metric-value">${rupiah(b[k]||0)}</div><div class="metric-note">Saldo hasil pencatatan</div></div>`).join('')}<div class="card"><div class="metric-label">Piutang belum lunas</div><div class="metric-value">${rupiah(receivable)}</div><div class="metric-note">Utang customer ke toko</div></div></div><div class="grid two" style="margin-top:16px"><div class="card"><div class="section-head" style="margin:0 0 10px"><div><h2>Transaksi terbaru</h2><p>Aktivitas terakhir yang tercatat</p></div><button class="btn btn-light btn-small" onclick="nav('reports')">Lihat laporan</button></div>${tableTransactions(state.data.transactions.slice(-7).reverse())}</div><div class="card"><h2>Ringkasan kewajiban</h2><div class="balance-row"><span>Piutang customer</span><strong>${rupiah(receivable)}</strong></div><div class="balance-row"><span>Utang supplier</span><strong>${rupiah(payable)}</strong></div><div class="balance-row"><span>Daftar belanja belum dibeli</span><strong>${state.data.shopping.filter(x=>x.status!=='Dibeli').length} item</strong></div><div class="balance-row"><span>Stok perlu diperhatikan</span><strong>${state.data.products.filter(p=>Number(p.stock)<=Number(p.minStock)).length} item</strong></div><div class="quick-actions" style="margin-top:17px"><button class="btn btn-primary" onclick="openTransaction('sale')">＋ Catat penjualan</button><button class="btn btn-light" onclick="openShopping()">＋ Tambah belanja</button></div></div></div>`}
 function tableTransactions(rows){if(!rows.length)return '<div class="empty">Belum ada transaksi.</div>';return `<div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Detail</th><th>Kategori</th><th>Nominal</th><th>Aksi</th></tr></thead><tbody>${rows.map(t=>`<tr><td>${dateLabel(t.date)}</td><td><b>${esc(t.description||'-')}</b>${t._pending?'<span class="small muted"> · Menyimpan…</span>':''}<div class="small muted">${esc(t.account||'')}</div></td><td>${esc(t.type)}</td><td class="amount ${['sale','income'].includes(t.type)?'positive':'negative'}">${rupiah(t.amount)}</td><td><div class="toolbar"><button class="btn btn-light btn-small" onclick="editTransaction('${esc(t.id)}')">Edit</button><button class="btn btn-light btn-small" onclick="deleteTransaction('${esc(t.id)}')">Hapus</button></div></td></tr>`).join('')}</tbody></table></div>`}
 function renderSales(){const rows=state.data.transactions.filter(t=>t.type==='sale').slice().reverse();$('#content').innerHTML=`<div class="notice">Catat penjualan langsung, GrabFood, atau ShopeeFood. Untuk sementara saldo kanal diperbarui berdasarkan nominal bersih yang kamu input. Masukkan nilai setelah potongan merchant jika ingin saldo sesuai pencairan.</div><div class="section-head"><div><h2>Riwayat penjualan</h2><p>${rows.length} transaksi tercatat</p></div><button class="btn btn-primary" onclick="openTransaction('sale')">＋ Catat penjualan</button></div><div class="card">${tableTransactions(rows)}</div>`}
-function renderExpenses(){const rows=state.data.transactions.filter(t=>['expense','purchase'].includes(t.type)).slice().reverse();const items=state.data.shopping;$('#content').innerHTML=`<div class="section-head"><div><h2>List belanja hari ini</h2><p>Checklist kebutuhan bahan baku dan operasional</p></div><button class="btn btn-primary" onclick="openShopping()">＋ Tambah list belanja</button></div><div class="card">${items.length?`<div class="table-wrap"><table><thead><tr><th>Barang</th><th>Qty</th><th>Perkiraan biaya</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${items.slice().reverse().map(x=>`<tr><td><b>${esc(x.name)}</b>${x._pending?'<span class="small muted"> · Menyimpan…</span>':''}<div class="small muted">${esc(x.note||'')}</div></td><td>${esc(x.qty)} ${esc(x.unit||'')}</td><td>${rupiah(x.cost)}</td><td><span class="badge ${x.status==='Dibeli'?'':'warn'}">${esc(x.status)}</span></td><td><div class="toolbar"><button class="btn btn-light btn-small" onclick="toggleShopping('${esc(x.id)}')">${x.status==='Dibeli'?'Belum dibeli':'Tandai dibeli'}</button><button class="btn btn-light btn-small" onclick="editShopping('${esc(x.id)}')">Edit</button><button class="btn btn-light btn-small" onclick="deleteShopping('${esc(x.id)}')">Hapus</button></div></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Belum ada daftar belanja. Tambahkan kebutuhan hari ini.</div>'}</div><div class="section-head"><div><h2>Riwayat belanja & pengeluaran</h2><p>Catatan pembelian dan biaya operasional</p></div><button class="btn btn-light" onclick="openTransaction('expense')">＋ Catat pengeluaran</button></div><div class="card">${tableTransactions(rows)}</div>`}
+function renderExpenses(){const rows=state.data.transactions.filter(t=>['expense','purchase'].includes(t.type)).slice().reverse();const items=state.data.shopping;$('#content').innerHTML=`<div class="section-head"><div><h2>List belanja hari ini</h2><p>Checklist kebutuhan bahan baku dan operasional</p></div><button class="btn btn-primary" onclick="openShopping()">＋ Tambah list belanja</button></div><div class="card">${items.length?`<div class="table-wrap"><table><thead><tr><th>Barang</th><th>Qty</th><th>Perkiraan biaya</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${items.slice().reverse().map(x=>`<tr><td><b>${esc(x.name)}</b>${x._pending?'<span class="small muted"> · Menyimpan…</span>':''}<div class="small muted">${esc(x.note||'')}</div></td><td>${esc(x.qty)} ${esc(x.unit||'')}</td><td>${rupiah(x.cost)}</td><td><span class="badge ${x.status==='Dibeli'?'':'warn'}">${esc(x.status)}</span></td><td><div class="toolbar"><button class="btn btn-light btn-small" onclick="toggleShopping('${esc(x.id)}')">${x.status==='Dibeli'?'Belum dibeli':'Tandai dibeli'}</button><button class="btn btn-light btn-small" onclick="editShopping('${esc(x.id)}')">Edit</button><button class="btn btn-light btn-small" onclick="deleteShopping('${esc(x.id)}')">Hapus</button></div></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Belum ada daftar belanja. Tambahkan kebutuhan hari ini.</div>'}</div><div class="section-head"><div><h2>Riwayat belanja & pengeluaran</h2><p>Catatan pembelian dan biaya operasional</p></div><div class="toolbar"><button class="btn btn-light" onclick="downloadExpenseTemplate()">↓ Template CSV</button><button class="btn btn-light" onclick="triggerBulkExpenseImport()">↑ Upload CSV</button><button class="btn btn-primary" onclick="openTransaction('expense')">＋ Catat pengeluaran</button><input id="bulkExpenseFile" type="file" accept=".csv,text/csv" hidden onchange="handleBulkExpenseFile(this.files[0])"></div></div><div class="card">${tableTransactions(rows)}</div>`}
+
+function downloadExpenseTemplate(){
+  const rows=[
+    ['date','description','amount','account','category','note'],
+    ['2026-11-30','Ayam ukuran 0.8 kg',415800,'Cash','Bahan baku','Pembelian ayam hari ini'],
+    ['2026-11-30','Cabai hijau',100000,'Cash','Bahan baku',''],
+    ['2026-11-30','Gas LPG',25000,'Cash','Operasional','']
+  ];
+  const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  download(csv,'template-belanja-damai-iv.csv','text/csv;charset=utf-8;');
+}
+function triggerBulkExpenseImport(){
+  const el=$('#bulkExpenseFile');
+  if(el){el.value='';el.click()}
+}
+function parseCSVRows(text){
+  const rows=[];let row=[],cell='',quoted=false;
+  const s=String(text||'').replace(/^\uFEFF/,'');
+  for(let i=0;i<s.length;i++){
+    const c=s[i],n=s[i+1];
+    if(quoted){
+      if(c==='"'&&n==='"'){cell+='"';i++}
+      else if(c==='"')quoted=false;
+      else cell+=c;
+    }else{
+      if(c==='"')quoted=true;
+      else if(c===','){row.push(cell);cell=''}
+      else if(c==='\n'){row.push(cell);if(row.some(v=>String(v).trim()!==''))rows.push(row);row=[];cell=''}
+      else if(c!=='\r')cell+=c;
+    }
+  }
+  row.push(cell);if(row.some(v=>String(v).trim()!==''))rows.push(row);
+  return rows;
+}
+function csvDateToISO(value){
+  const s=String(value||'').trim();
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if(m)return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
+  m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+  if(m)return `${m[3]}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`;
+  return '';
+}
+function parseBulkExpenseCSV(text){
+  const raw=parseCSVRows(text);
+  if(raw.length<2)throw new Error('CSV belum memiliki baris transaksi.');
+  const headers=raw[0].map(h=>String(h).trim().toLowerCase());
+  const required=['date','description','amount','account','category','note'];
+  const missing=required.filter(h=>!headers.includes(h));
+  if(missing.length)throw new Error('Kolom wajib tidak ditemukan: '+missing.join(', '));
+  const index=Object.fromEntries(headers.map((h,i)=>[h,i]));
+  const result=[];
+  raw.slice(1).forEach((r,i)=>{
+    if(!r.some(v=>String(v).trim()!==''))return;
+    const get=k=>String(r[index[k]]??'').trim();
+    const date=csvDateToISO(get('date'));
+    const description=get('description');
+    const amountText=get('amount').replace(/[Rp\s.]/gi,'').replace(/,/g,'');
+    const amount=Number(amountText);
+    const account=get('account')||'Cash';
+    const category=get('category')||'Lainnya';
+    if(!date)throw new Error(`Baris ${i+2}: tanggal tidak valid. Gunakan YYYY-MM-DD atau DD/MM/YYYY.`);
+    if(!description)throw new Error(`Baris ${i+2}: keterangan belum diisi.`);
+    if(!Number.isFinite(amount)||amount<=0)throw new Error(`Baris ${i+2}: nominal harus angka lebih dari 0.`);
+    if(!['Cash','Grab','Shopee'].includes(account))throw new Error(`Baris ${i+2}: rekening harus Cash, Grab, atau Shopee.`);
+    result.push({date,type:'expense',description,amount,account,category,note:get('note')});
+  });
+  if(!result.length)throw new Error('Tidak ada transaksi valid untuk diimpor.');
+  return result;
+}
+async function handleBulkExpenseFile(file){
+  if(!file)return;
+  try{
+    const text=await file.text();
+    const rows=parseBulkExpenseCSV(text);
+    const total=rows.reduce((s,r)=>s+Number(r.amount),0);
+    const preview=rows.slice(0,5).map((r,i)=>`${i+1}. ${r.date} · ${r.description} · ${rupiah(r.amount)}`).join('\n');
+    const more=rows.length>5?`\n...dan ${rows.length-5} transaksi lainnya`:'';
+    if(!confirm(`Ditemukan ${rows.length} transaksi belanja/pengeluaran.\nTotal: ${rupiah(total)}\n\n${preview}${more}\n\nImpor seluruh transaksi ke Google Sheets?`))return;
+    toast(`Mengimpor ${rows.length} transaksi...`);
+    let imported=0;
+    // Keep JSONP request URLs small and avoid Apps Script URL length limits.
+    for(let i=0;i<rows.length;i+=15){
+      const batch=rows.slice(i,i+15);
+      await api('bulkSaveTransactions',{rows:batch});
+      imported+=batch.length;
+    }
+    await loadData(false);
+    toast(`${imported} transaksi berhasil diimpor`);
+  }catch(e){toast('Impor gagal: '+e.message)}
+}
 function renderInventory(){const rows=state.data.products;$('#content').innerHTML=`<div class="notice">Stok diperbarui melalui pencatatan stok masuk/keluar. Modul ini membantu memantau persediaan; pengurangan otomatis berdasarkan resep penjualan belum diaktifkan.</div><div class="section-head"><div><h2>Daftar stok bahan baku</h2><p>${rows.length} jenis barang</p></div><button class="btn btn-primary" onclick="openProduct()">＋ Tambah bahan</button></div><div class="card">${rows.length?`<div class="table-wrap"><table><thead><tr><th>Nama bahan</th><th>Stok</th><th>Stok minimum</th><th>Harga satuan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${rows.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${p.stock} ${esc(p.unit||'')}</td><td>${p.minStock||0}</td><td>${rupiah(p.price)}</td><td><span class="badge ${Number(p.stock)<=Number(p.minStock)?'red':''}">${Number(p.stock)<=Number(p.minStock)?'Stok menipis':'Aman'}</span></td><td><button class="btn btn-light btn-small" onclick="stockMove('${p.id}')">Update stok</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Belum ada bahan baku. Tambahkan bahan pertama.</div>'}</div>`}
 function renderDebts(){const rows=state.data.debts.slice().reverse();$('#content').innerHTML=`<div class="section-head"><div><h2>Utang & piutang</h2><p>Pantau tagihan customer dan kewajiban supplier</p></div><button class="btn btn-primary" onclick="openDebt()">＋ Catat utang/piutang</button></div><div class="grid cards">${metric('Total piutang',sum(rows.filter(x=>x.kind==='Piutang'&&x.status!=='Lunas'),x=>x.remaining),'Belum diterima dari customer','↗')}${metric('Total utang',sum(rows.filter(x=>x.kind==='Utang'&&x.status!=='Lunas'),x=>x.remaining),'Belum dibayar ke supplier','↙')}</div><div class="card" style="margin-top:16px">${rows.length?`<div class="table-wrap"><table><thead><tr><th>Jenis</th><th>Nama</th><th>Keterangan</th><th>Jatuh tempo</th><th>Sisa</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${rows.map(d=>`<tr><td><span class="badge ${d.kind==='Utang'?'warn':''}">${d.kind}</span></td><td><b>${esc(d.name)}</b></td><td>${esc(d.note||'-')}</td><td>${d.due?dateLabel(d.due):'-'}</td><td class="amount">${rupiah(d.remaining)}</td><td>${d.status==='Lunas'?'<span class="badge">Lunas</span>':'<span class="badge red">Belum lunas</span>'}</td><td>${d.status!=='Lunas'?`<button class="btn btn-light btn-small" onclick="settleDebt('${d.id}')">Bayar / terima</button>`:'-'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Belum ada catatan utang atau piutang.</div>'}</div>`}
 function renderFinance(){const b=balances(),rows=state.data.transactions.slice().reverse();$('#content').innerHTML=`<div class="grid cards">${['Grab','Shopee','Cash'].map(k=>`<div class="card"><div class="metric-label">Saldo ${k==='Grab'?'Grab Merchant':k==='Shopee'?'Shopee Merchant':'Cash'}</div><div class="metric-value">${rupiah(b[k]||0)}</div></div>`).join('')}</div><div class="section-head"><div><h2>Mutasi keuangan</h2><p>Catat pemasukan, pengeluaran, dan transfer rekening</p></div><div class="toolbar"><button class="btn btn-primary" onclick="openTransaction('income')">＋ Pemasukan</button><button class="btn btn-light" onclick="openTransaction('expense')">− Pengeluaran</button><button class="btn btn-light" onclick="openTransfer()">⇄ Transfer</button></div></div><div class="card">${tableTransactions(rows)}</div>`}
