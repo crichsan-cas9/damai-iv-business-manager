@@ -62,3 +62,61 @@ Paket `damai-iv-google-sheets-edit-delete.zip` menambahkan edit dan hapus untuk 
 7. Refresh aplikasi Vercel. Coba edit satu transaksi uji, simpan, lalu pastikan perubahan tampil setelah refresh.
 
 Penghapusan bersifat permanen (baris dihapus dari sheet). Pastikan spreadsheet memiliki backup sebelum menghapus transaksi penting.
+
+
+## Pembaruan perbaikan tanggal
+Versi ini menormalkan tanggal dari Google Sheets (YYYY-MM-DD, ISO timestamp, dan DD/MM/YYYY) agar riwayat transaksi tidak menampilkan Invalid Date. Tidak perlu mengubah data tanggal yang sudah tersimpan.
+
+
+## Pembaruan respons input
+Form transaksi dan daftar belanja sekarang menggunakan optimistic UI: item tampil langsung dengan indikator 'Menyimpan…' sementara Google Apps Script menyimpan ke spreadsheet. Jika server gagal menyimpan, item sementara dibatalkan dan pesan error ditampilkan. Ini mempercepat respons tampilan, bukan mempercepat waktu tulis Google Sheets di sisi server.
+
+
+## Perbaikan zona waktu tanggal
+Backend `Code.gs` menggunakan `Spreadsheet.getSpreadsheetTimeZone()` saat mengubah nilai Date dari Google Sheets menjadi YYYY-MM-DD. Set zona waktu spreadsheet ke (GMT+07:00) Jakarta agar tanggal konsisten. Setelah mengganti Code.gs, deploy ulang Apps Script sebagai New version.
+
+
+## Perbaikan tampilan tanggal (tanpa timezone browser)
+Fungsi `dateLabel` kini memformat tanggal YYYY-MM-DD langsung sebagai teks tanpa membuat objek JavaScript Date. Ini mencegah browser dengan zona waktu berbeda menggeser tanggal kalender sehari. Data Google Sheets tidak diubah.
+
+
+## Pembaruan laporan harian dan ekspor PDF
+- Kartu ringkasan mengikuti tanggal yang dipilih: total penjualan, total belanja, selisih tercatat, dan jumlah transaksi.
+- Tombol Ekspor PDF membuat laporan A4 yang rapi melalui dialog cetak browser. Pilih "Save as PDF" / "Simpan sebagai PDF".
+- Ekspor CSV tetap tersedia.
+- Tidak ada perubahan pada struktur database atau data transaksi.
+
+
+## Sinkronisasi multi-device (akun bersama)
+1. Buka Pengaturan di aplikasi pada perangkat yang saat ini sudah terhubung.
+2. Salin URL Web App Google Apps Script yang digunakan (akhiran `/exec`).
+3. Di repository GitHub, buka `config.js` dan ganti `PASTE_URL_WEB_APP_APPS_SCRIPT_DI_SINI` dengan URL tersebut.
+4. Commit `config.js` ke branch yang terhubung ke Vercel. Vercel akan deploy otomatis.
+5. Setelah deployment Ready, buka URL Vercel yang sama dari laptop/HP lain. Perangkat baru tidak perlu memasukkan URL database.
+6. Aplikasi mengambil pembaruan otomatis setiap 10 detik selama tab terbuka dan aktif. Saat tab kembali aktif, aplikasi langsung sinkronisasi. Tombol Refresh tetap tersedia.
+7. Semua perangkat menulis dan membaca spreadsheet Google Sheets yang sama.
+
+Penting:
+- `config.js` adalah konfigurasi publik yang dikirim ke browser. URL Apps Script bukan password; siapa pun yang mengetahui endpoint dan endpoint yang disetel Anyone dapat berpotensi mengakses API. Jangan membagikan URL website/endpoint ke publik. Untuk keamanan lebih kuat diperlukan autentikasi dan otorisasi pengguna.
+- Google Sheets + Apps Script menggunakan polling, bukan WebSocket push. "Realtime" di paket ini berarti near-real-time dengan jeda maksimal sekitar 10 detik ketika perangkat aktif dan koneksi tersedia.
+- Jika dua perangkat mengedit transaksi yang sama pada saat bersamaan, perubahan terakhir dapat menimpa perubahan sebelumnya. Hindari mengedit baris yang sama secara bersamaan.
+
+
+## Paket gabungan: perbaikan tanggal + fitur multi-device + laporan
+Paket ini menggabungkan:
+- Backend `Code.gs` yang membaca kolom tanggal melalui `getDisplayValues()` dan menormalisasikannya ke `YYYY-MM-DD`.
+- Kolom selain tanggal tetap diambil dari `getValues()` sehingga nominal, kuantitas, dan ID tidak diformat ulang.
+- Fitur edit/hapus transaksi dan daftar belanja.
+- Optimistic UI untuk input yang terasa lebih responsif.
+- Laporan harian dengan ringkasan dan ekspor PDF.
+- Konfigurasi endpoint terpusat melalui `config.js`.
+- Sinkronisasi lintas perangkat dengan polling 10 detik.
+
+Pemasangan:
+1. Perbarui `Code.gs` di Apps Script, simpan, lalu Deploy > Manage deployments > Edit > New version > Deploy.
+2. Isi URL `/exec` yang sama pada `config.js` di GitHub (satu kali), lalu commit.
+3. Perbarui file frontend `app.js`, `index.html`, `style.css`, dan `config.js` di root repository GitHub.
+4. Tunggu Vercel Production deployment berstatus Ready.
+5. Buka URL Vercel yang sama pada perangkat lain. Perangkat baru tidak perlu mengisi URL database secara manual.
+
+Catatan: `config.js` harus berisi URL Apps Script milik pengguna; paket tidak dapat mengisi URL tersebut karena URL pribadi belum diberikan dalam permintaan ini.
