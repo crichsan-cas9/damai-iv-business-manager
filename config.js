@@ -5,5 +5,5 @@
  * akan otomatis memakai URL yang sama; tidak perlu input ulang per device.
  */
 window.DAMAI_CONFIG = {
-  endpoint: 'https://script.google.com/macros/s/AKfycbyWL6_63F4Dpp-R0zuHE1z_Icltx58lnz2YEFiAHPuUzQisbSsrMaIl1eL3MZDNwV0K/exec'
+  endpoint: 'https://script.google.com/macros/s/AKfycbwazsFRbikd-DVbsb1hU7ysWpqcrMa51yRifyzgyzJiTe4uR7U8OD5B42uypznuVvKh/exec'
 };
