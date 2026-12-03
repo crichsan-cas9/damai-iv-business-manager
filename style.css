@@ -12,3 +12,8 @@ button:disabled{opacity:.65;cursor:wait}
 .report-date-label{font-size:12px;color:var(--muted);font-weight:600}
 .report-actions input[type="date"]{border:1px solid var(--line,#e4eae5);border-radius:10px;padding:10px 12px;background:#fff;color:var(--text,#20352b);font:inherit}
 @media(max-width:700px){.report-actions{width:100%}.report-actions input[type="date"]{flex:1;min-width:135px}}
+
+/* Sales charts and date/name filters */
+.filter-card{padding:14px;margin-bottom:14px}.filter-grid{display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:12px;align-items:end}.filter-grid .field input{min-height:39px}.filter-reset{padding-bottom:1px}.sales-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.chart-panel{border:1px solid #edf1ed;border-radius:12px;padding:15px;min-width:0}.chart-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.chart-heading b{font-size:13px}.chart-heading small{display:block;color:#849087;font-size:11px;margin-top:4px}.chart-dot{width:9px;height:9px;border-radius:50%;display:inline-block}.chart-dot.green{background:#4f8c67}.chart-dot.gold{background:#c79a42}.sales-svg{display:block;width:100%;height:auto;margin-top:12px;overflow:visible}.sales-svg rect{transition:opacity .15s}.sales-svg rect:hover{opacity:.75}
+@media(max-width:850px){.filter-grid{grid-template-columns:1fr 1fr}.filter-search{grid-column:1/-1}.sales-chart-grid{grid-template-columns:1fr}}
+@media(max-width:520px){.filter-grid{grid-template-columns:1fr}.filter-search{grid-column:auto}.filter-reset .btn{width:100%}}

@@ -120,3 +120,18 @@ Pemasangan:
 5. Buka URL Vercel yang sama pada perangkat lain. Perangkat baru tidak perlu mengisi URL database secara manual.
 
 Catatan: `config.js` harus berisi URL Apps Script milik pengguna; paket tidak dapat mengisi URL tersebut karena URL pribadi belum diberikan dalam permintaan ini.
+
+
+## Pembaruan fitur operasional (Desember 2026)
+- Filter riwayat penjualan dan belanja berdasarkan rentang tanggal serta pencarian nama/keterangan.
+- Grafik penjualan berdasarkan jumlah porsi dan pendapatan, mengikuti filter yang dipilih.
+- Kategori daftar belanja dengan satuan otomatis: Ayam fresh (ekor), Beras (liter), Timun (kg), Cabe rawit (kg), Bawang putih (kg), Sasa/Royko/Garam/Sterofoam (pcs), Kertas nasi (per belanja), dan Lainnya (nama serta satuan manual).
+- Kolom Keterangan tetap tersedia.
+- `Code.gs` diperbarui dari Code(1).gs; kolom `category` ditambahkan di akhir sheet `shopping` secara otomatis saat inisialisasi/sinkronisasi. Data lama tidak dihapus.
+
+### Catatan pemasangan
+1. Backup spreadsheet sebelum deployment.
+2. Ganti isi Apps Script dengan `Code.gs` pada paket ini dan deploy versi baru.
+3. Upload isi folder project ke GitHub/Vercel.
+4. Buka menu Pengaturan dan jalankan sinkronisasi. Kolom kategori baru akan ditambahkan pada sheet `shopping` di ujung kanan.
+5. Uji tambah/edit daftar belanja dan filter sebelum dipakai operasional.

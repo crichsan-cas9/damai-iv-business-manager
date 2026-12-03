@@ -4,7 +4,7 @@
  */
 const SHEETS = {
   transactions: ['id','date','type','description','amount','account','toAccount','channel','qty','category','note','createdAt'],
-  shopping: ['id','date','name','qty','unit','cost','note','status','createdAt'],
+  shopping: ['id','date','name','qty','unit','cost','note','status','createdAt','category'],
   products: ['id','name','unit','stock','minStock','price','updatedAt'],
   debts: ['id','kind','name','amount','remaining','date','due','note','status','createdAt'],
   settlements: ['id','debtId','date','amount','createdAt']
@@ -41,6 +41,7 @@ function route_(action, p) {
     case 'initialize': return {ok:true, message:'Database siap', data:readAll_()};
     case 'bootstrap': return {ok:true, serverTime:new Date().toISOString(), data:readAll_()};
     case 'saveTransaction': return {ok:true, row:append_('transactions', Object.assign({id:id_(),createdAt:new Date().toISOString()},p))};
+    case 'bulkSaveTransactions': return bulkSaveTransactions_(p);
     case 'updateTransaction': updateById_('transactions',p.id,withoutKeys_(p,['id'])); return {ok:true};
     case 'deleteTransaction': deleteById_('transactions',p.id); return {ok:true};
     case 'saveShopping': return {ok:true, row:append_('shopping', Object.assign({id:id_(),status:'Belum dibeli',createdAt:new Date().toISOString()},p))};
@@ -63,6 +64,16 @@ function ensureSheets_() {
       sh.setFrozenRows(1);
       sh.getRange(1,1,1,SHEETS[name].length).setFontWeight('bold').setBackground('#244d3b').setFontColor('#ffffff');
       sh.autoResizeColumns(1,SHEETS[name].length);
+    } else {
+      // Add newly introduced columns at the end; existing records remain untouched.
+      const currentHeaders = sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0].map(String);
+      const missing = SHEETS[name].filter(h => currentHeaders.indexOf(h) === -1);
+      if (missing.length) {
+        const start = currentHeaders.length + 1;
+        sh.getRange(1,start,1,missing.length).setValues([missing]);
+        sh.getRange(1,start,1,missing.length).setFontWeight('bold').setBackground('#244d3b').setFontColor('#ffffff');
+        sh.autoResizeColumns(start,missing.length);
+      }
     }
   });
 }
@@ -128,9 +139,33 @@ function normalizeSheetDate_(displayValue, rawValue) {
 }
 function pad2_(v) { return String(v).padStart(2, '0'); }
 
+function bulkSaveTransactions_(p) {
+  const rows = Array.isArray(p.rows) ? p.rows : [];
+  if (!rows.length) throw new Error('Tidak ada baris transaksi untuk diimpor.');
+  if (rows.length > 20) throw new Error('Maksimal 20 transaksi per batch.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('transactions');
+    const headers = SHEETS.transactions;
+    const now = new Date().toISOString();
+    const values = rows.map(item => {
+      if (!item.date || !item.description || !(Number(item.amount) > 0)) {
+        throw new Error('Ada transaksi dengan tanggal, keterangan, atau nominal tidak valid.');
+      }
+      const obj = Object.assign({id:id_(),type:'expense',createdAt:now},item);
+      return headers.map(h => obj[h] === undefined ? '' : obj[h]);
+    });
+    const startRow = sh.getLastRow() + 1;
+    sh.getRange(startRow,1,values.length,headers.length).setValues(values);
+    return {ok:true, imported:values.length};
+  } finally {
+    lock.releaseLock();
+  }
+}
 function append_(name,obj) {
   const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
-  const headers=SHEETS[name];
+  const headers=sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0].map(String);
   const row=headers.map(h=>obj[h]===undefined?'':obj[h]);
   sh.appendRow(row); return obj;
 }
