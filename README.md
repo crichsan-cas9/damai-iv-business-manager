@@ -1,137 +1,98 @@
-# Damai IV Business Manager — Google Sheets Edition
+# Adh-Dhiyaa' Finance — Spreadsheet-bound Apps Script edition
 
-Paket web app statis untuk **Ayam Goreng Bawang Putih Damai IV**. Frontend dapat di-deploy ke Vercel tanpa Supabase. Google Sheets menjadi penyimpanan data dan Google Apps Script menjadi API penghubung.
+Paket ini mempertahankan fitur aplikasi Adh-Dhiyaa' Finance dan mengubah koneksi agar mengikuti pola Damai IV:
 
-## Isi paket
-- `index.html`, `style.css`, `app.js`: aplikasi web.
-- `Code.gs`: backend Google Apps Script.
+- Apps Script dibuat dari dalam Spreadsheet melalui `Extensions > Apps Script`.
+- Backend mengambil database dengan `SpreadsheetApp.getActiveSpreadsheet()`.
+- Tidak memakai `SPREADSHEET_ID`, `SpreadsheetApp.openById()`, atau `Script Properties`.
+- Frontend memakai satu URL Web App `/exec` terpusat di `config.js`.
+- Semua perangkat memakai endpoint yang sama setelah frontend di-deploy.
+- Komunikasi browser menggunakan JSONP (`action`, `payload`, `callback`).
+- Sinkronisasi latar belakang setiap 10 detik ketika tab aktif, dan dilewati saat modal/form sedang terbuka.
+- Pengaturan menampilkan URL API dari `config.js`, status koneksi, tombol sinkronisasi manual, dan waktu sinkronisasi terakhir yang berhasil.
+- Aturan transaksi: Debit = uang masuk (IN), Kredit = uang keluar (OUT). Saldo bertambah pada Debit dan berkurang pada Kredit.
 
-## A. Siapkan database Google Sheets (sekali saja)
-1. Buat spreadsheet baru di https://sheets.google.com, beri nama `Database Damai IV`.
-2. Dari spreadsheet, pilih **Extensions → Apps Script**.
-3. Hapus kode contoh `myFunction` di editor.
-4. Buka file `Code.gs` dari ZIP ini, salin seluruh isinya, lalu tempel ke editor Apps Script.
-5. Klik **Save**.
-6. Pilih **Deploy → New deployment**.
-7. Klik ikon roda gigi / Select type, pilih **Web app**.
-8. Isi Description: `Damai IV API`; Execute as: **Me**; Who has access: **Anyone**.
-9. Klik **Deploy**. Berikan izin yang diminta Google untuk mengakses spreadsheet milikmu.
-10. Salin **Web app URL** yang berakhiran `/exec`.
-11. Kembali ke spreadsheet. Jika tab database belum muncul, jalankan `doGet` bukan dari editor; tab akan otomatis dibuat ketika aplikasi pertama kali menghubungi endpoint.
+## File paket
 
-## B. Deploy aplikasi ke Vercel
-1. Ekstrak ZIP ini. Pastikan `index.html`, `app.js`, dan `style.css` berada langsung di folder utama (root).
-2. Buka https://vercel.com/drop.
-3. Upload folder project (atau ZIP project jika halaman upload menerima ZIP).
-4. Jika Vercel meminta Framework Preset, pilih **Other**. Build Command dan Output Directory dapat dikosongkan; ini adalah situs statis.
-5. Deploy. Tidak ada Environment Variables yang diperlukan.
+- `index.html`
+- `style.css`
+- `app.js`
+- `config.js`
+- `Code.gs`
 
-## C. Hubungkan Vercel ke Google Sheets
-1. Buka URL Vercel hasil deployment.
-2. Masuk ke menu **Pengaturan** pada sidebar.
-3. Tempel Web app URL Apps Script yang berakhiran `/exec`.
-4. Klik **Simpan & hubungkan**.
-5. Klik **Buat / periksa struktur Google Sheets** satu kali.
-6. Kembali ke dashboard. Status koneksi seharusnya berubah menjadi `Terhubung ke Google Sheets`.
+## A. Buat Spreadsheet database BARU
 
-## D. Cara kerja dan pembaruan data
-- Aplikasi memuat ulang data dari Google Sheets setiap 60 detik, saat tab browser kembali aktif, atau ketika tombol Refresh ditekan.
-- Semua perangkat yang membuka URL aplikasi dan memakai URL Apps Script yang sama akan membaca database yang sama.
-- Catatan transaksi dan daftar stok disimpan di spreadsheet. Ekspor laporan tersedia dalam format CSV yang dapat dibuka di Excel.
-- Untuk perubahan kode aplikasi, upload/deploy ulang project di Vercel. Untuk perubahan backend, edit `Code.gs` lalu **Deploy → Manage deployments → Edit → New version → Deploy**.
+1. Buat Google Spreadsheet baru, misalnya `Database Adh-Dhiyaa Finance`.
+2. Buka spreadsheet tersebut.
+3. Pilih `Extensions > Apps Script`.
+4. Pastikan project Apps Script dibuat dari spreadsheet itu, bukan sebagai project standalone.
+5. Hapus kode contoh, lalu salin seluruh isi `Code.gs` dari paket ini.
+6. Save.
+7. Dari dropdown fungsi di editor, pilih `setupDatabase`, lalu klik Run.
+8. Berikan izin akses Google yang diminta.
+9. Kembali ke spreadsheet. Sheet database akan dibuat otomatis oleh `setupDatabase()`.
 
-## Catatan penting tentang akses dan keamanan
-Versi ini dirancang untuk instalasi sederhana usaha kecil, bukan sistem perbankan atau data berisiko tinggi. Web App Apps Script dengan akses **Anyone** berarti URL endpoint dapat diakses siapa pun yang memilikinya; URL endpoint tidak boleh dipublikasikan. Jangan menyimpan data pribadi sensitif. Untuk penggunaan multi-karyawan dengan kontrol akses yang kuat, tambahkan autentikasi dan otorisasi sebelum dipakai secara luas. Google Apps Script juga memiliki kuota penggunaan harian dan batas eksekusi.
+**Penting:** jangan mengisi `SPREADSHEET_ID` di Project Settings > Script Properties. Sistem ini tidak menggunakannya. Hubungan ke spreadsheet berasal dari project Apps Script yang dibuat melalui menu Extensions pada spreadsheet tujuan.
 
-## Batasan versi awal
-- Saldo rekening dihitung dari transaksi yang dicatat. Masukkan nominal bersih yang benar-benar menjadi saldo merchant setelah potongan platform.
-- Stok bahan baku dicatat manual melalui stok masuk/keluar; resep dan pengurangan stok otomatis dari penjualan belum diaktifkan.
-- Laba pada dashboard adalah selisih penjualan dikurangi pengeluaran yang dicatat, bukan laporan laba-rugi akuntansi lengkap.
-- Data lama yang tersimpan pada browser atau project Supabase sebelumnya tidak otomatis dipindahkan. Mulai pencatatan baru di spreadsheet ini atau lakukan migrasi manual.
+## B. Deploy Apps Script sebagai Web App
 
-## Update fitur Edit & Hapus transaksi
+1. Di Apps Script, pilih `Deploy > New deployment`.
+2. Pilih tipe `Web app`.
+3. Description: `Adh-Dhiyaa Finance API`.
+4. Execute as: `Me`.
+5. Who has access: `Anyone` (sesuaikan kebijakan akses organisasi jika berbeda).
+6. Klik Deploy dan selesaikan otorisasi.
+7. Salin URL Web App yang berakhiran `/exec`.
 
-Paket `damai-iv-google-sheets-edit-delete.zip` menambahkan edit dan hapus untuk transaksi serta daftar belanja. Agar perubahan aktif:
+Jika backend diperbarui kemudian, gunakan `Deploy > Manage deployments > Edit > New version > Deploy`. URL `/exec` deployment yang sama biasanya tetap.
 
-1. Ekstrak ZIP versi terbaru.
-2. Perbarui file frontend (`index.html`, `style.css`, `app.js`) pada project Vercel lalu deploy ulang. Jika memakai Vercel Drop, unggah folder hasil ekstraksi sebagai deployment baru pada project yang sama melalui alur import/deployment project; jangan membuat project baru bila ingin mempertahankan domain.
-3. Buka Google Sheets yang sudah digunakan → Extensions → Apps Script.
-4. Ganti seluruh isi `Code.gs` dengan file `Code.gs` dari ZIP terbaru, lalu Save.
-5. Apps Script → Deploy → Manage deployments → Edit deployment (ikon pensil) → Version: New version → Deploy.
-6. URL `/exec` tetap sama jika memperbarui deployment yang sama. Tidak perlu membuat spreadsheet baru dan data lama tetap berada di spreadsheet.
-7. Refresh aplikasi Vercel. Coba edit satu transaksi uji, simpan, lalu pastikan perubahan tampil setelah refresh.
+## C. Hubungkan frontend satu kali
 
-Penghapusan bersifat permanen (baris dihapus dari sheet). Pastikan spreadsheet memiliki backup sebelum menghapus transaksi penting.
+1. Buka `config.js`.
+2. Ganti teks `TEMPEL_URL_WEB_APP_APPS_SCRIPT_BERAKHIRAN_EXEC_DI_SINI` dengan URL `/exec` dari deployment Apps Script yang baru.
+3. Commit/push file frontend ke GitHub yang terhubung ke Vercel, atau deploy folder ini sebagai project statis.
+4. Setelah deployment Vercel Ready, buka aplikasi dan tekan Refresh untuk menguji koneksi.
 
+Contoh:
 
-## Pembaruan perbaikan tanggal
-Versi ini menormalkan tanggal dari Google Sheets (YYYY-MM-DD, ISO timestamp, dan DD/MM/YYYY) agar riwayat transaksi tidak menampilkan Invalid Date. Tidak perlu mengubah data tanggal yang sudah tersimpan.
+```js
+window.ADH_DHIYAA_CONFIG = {
+  endpoint: "https://script.google.com/macros/s/ID_DEPLOYMENT/exec"
+};
+```
 
+Jangan masukkan URL Spreadsheet. Yang dimasukkan ke `config.js` hanya URL Web App Apps Script.
 
-## Pembaruan respons input
-Form transaksi dan daftar belanja sekarang menggunakan optimistic UI: item tampil langsung dengan indikator 'Menyimpan…' sementara Google Apps Script menyimpan ke spreadsheet. Jika server gagal menyimpan, item sementara dibatalkan dan pesan error ditampilkan. Ini mempercepat respons tampilan, bukan mempercepat waktu tulis Google Sheets di sisi server.
+## D. Perangkat lain
 
+Semua laptop/HP cukup membuka URL Vercel yang sama. Tidak perlu memasukkan URL database pada perangkat baru, karena endpoint dibaca dari `config.js`.
 
-## Perbaikan zona waktu tanggal
-Backend `Code.gs` menggunakan `Spreadsheet.getSpreadsheetTimeZone()` saat mengubah nilai Date dari Google Sheets menjadi YYYY-MM-DD. Set zona waktu spreadsheet ke (GMT+07:00) Jakarta agar tanggal konsisten. Setelah mengganti Code.gs, deploy ulang Apps Script sebagai New version.
+## E. Aturan Debit dan Kredit
 
+- **Debit (IN):** uang masuk; menambah saldo akun kas.
+- **Kredit (OUT):** uang keluar; mengurangi saldo akun kas.
+- Dashboard menghitung pemasukan dari transaksi Debit dan pengeluaran dari transaksi Kredit.
+- Nilai internal `IN`/`OUT` dipertahankan agar kompatibel dengan data lama; label pengguna ditampilkan sebagai Debit/Kredit.
 
-## Perbaikan tampilan tanggal (tanpa timezone browser)
-Fungsi `dateLabel` kini memformat tanggal YYYY-MM-DD langsung sebagai teks tanpa membuat objek JavaScript Date. Ini mencegah browser dengan zona waktu berbeda menggeser tanggal kalender sehari. Data Google Sheets tidak diubah.
+## F. Uji koneksi
 
+Buka URL `/exec` di browser untuk health check, atau gunakan aplikasi dan pilih `Pengaturan > Tes & Sinkronkan Koneksi`.
 
-## Pembaruan laporan harian dan ekspor PDF
-- Kartu ringkasan mengikuti tanggal yang dipilih: total penjualan, total belanja, selisih tercatat, dan jumlah transaksi.
-- Tombol Ekspor PDF membuat laporan A4 yang rapi melalui dialog cetak browser. Pilih "Save as PDF" / "Simpan sebagai PDF".
-- Ekspor CSV tetap tersedia.
-- Tidak ada perubahan pada struktur database atau data transaksi.
+Jalankan `setupDatabase()` sekali dari editor Apps Script untuk membuat struktur sheet. Backup dahulu jika spreadsheet sudah berisi data.
 
+## Catatan penting
 
-## Sinkronisasi multi-device (akun bersama)
-1. Buka Pengaturan di aplikasi pada perangkat yang saat ini sudah terhubung.
-2. Salin URL Web App Google Apps Script yang digunakan (akhiran `/exec`).
-3. Di repository GitHub, buka `config.js` dan ganti `PASTE_URL_WEB_APP_APPS_SCRIPT_DI_SINI` dengan URL tersebut.
-4. Commit `config.js` ke branch yang terhubung ke Vercel. Vercel akan deploy otomatis.
-5. Setelah deployment Ready, buka URL Vercel yang sama dari laptop/HP lain. Perangkat baru tidak perlu memasukkan URL database.
-6. Aplikasi mengambil pembaruan otomatis setiap 10 detik selama tab terbuka dan aktif. Saat tab kembali aktif, aplikasi langsung sinkronisasi. Tombol Refresh tetap tersedia.
-7. Semua perangkat menulis dan membaca spreadsheet Google Sheets yang sama.
-
-Penting:
-- `config.js` adalah konfigurasi publik yang dikirim ke browser. URL Apps Script bukan password; siapa pun yang mengetahui endpoint dan endpoint yang disetel Anyone dapat berpotensi mengakses API. Jangan membagikan URL website/endpoint ke publik. Untuk keamanan lebih kuat diperlukan autentikasi dan otorisasi pengguna.
-- Google Sheets + Apps Script menggunakan polling, bukan WebSocket push. "Realtime" di paket ini berarti near-real-time dengan jeda maksimal sekitar 10 detik ketika perangkat aktif dan koneksi tersedia.
-- Jika dua perangkat mengedit transaksi yang sama pada saat bersamaan, perubahan terakhir dapat menimpa perubahan sebelumnya. Hindari mengedit baris yang sama secara bersamaan.
+- `getActiveSpreadsheet()` dipakai karena Apps Script harus container-bound ke spreadsheet target. Jika project dibuat sebagai standalone, backend akan menampilkan pesan bahwa spreadsheet aktif tidak ditemukan.
+- URL `/exec` berada di `config.js` dan dikirim ke browser. URL ini bukan password. Dengan akses `Anyone`, siapa pun yang mengetahui endpoint dapat mencoba memanggil API. Untuk penggunaan publik atau multi-pengguna, tambahkan autentikasi dan otorisasi.
+- JSONP menggunakan permintaan GET. Hindari payload sangat besar karena panjang URL dapat terbatas.
+- Sinkronisasi 10 detik adalah near-real-time polling, bukan WebSocket.
+- Backup spreadsheet sebelum mengganti backend atau menjalankan setup pada database yang sudah berisi data.
 
 
-## Paket gabungan: perbaikan tanggal + fitur multi-device + laporan
-Paket ini menggabungkan:
-- Backend `Code.gs` yang membaca kolom tanggal melalui `getDisplayValues()` dan menormalisasikannya ke `YYYY-MM-DD`.
-- Kolom selain tanggal tetap diambil dari `getValues()` sehingga nominal, kuantitas, dan ID tidak diformat ulang.
-- Fitur edit/hapus transaksi dan daftar belanja.
-- Optimistic UI untuk input yang terasa lebih responsif.
-- Laporan harian dengan ringkasan dan ekspor PDF.
-- Konfigurasi endpoint terpusat melalui `config.js`.
-- Sinkronisasi lintas perangkat dengan polling 10 detik.
-
-Pemasangan:
-1. Perbarui `Code.gs` di Apps Script, simpan, lalu Deploy > Manage deployments > Edit > New version > Deploy.
-2. Isi URL `/exec` yang sama pada `config.js` di GitHub (satu kali), lalu commit.
-3. Perbarui file frontend `app.js`, `index.html`, `style.css`, dan `config.js` di root repository GitHub.
-4. Tunggu Vercel Production deployment berstatus Ready.
-5. Buka URL Vercel yang sama pada perangkat lain. Perangkat baru tidak perlu mengisi URL database secara manual.
-
-Catatan: `config.js` harus berisi URL Apps Script milik pengguna; paket tidak dapat mengisi URL tersebut karena URL pribadi belum diberikan dalam permintaan ini.
-
-
-## Pembaruan fitur operasional (Desember 2026)
-- Filter riwayat penjualan dan belanja berdasarkan rentang tanggal serta pencarian nama/keterangan.
-- Grafik penjualan berdasarkan jumlah porsi dan pendapatan, mengikuti filter yang dipilih.
-- Kategori daftar belanja dengan satuan otomatis: Ayam fresh (ekor), Beras (liter), Timun (kg), Cabe rawit (kg), Bawang putih (kg), Sasa/Royko/Garam/Sterofoam (pcs), Kertas nasi (per belanja), dan Lainnya (nama serta satuan manual).
-- Kolom Keterangan tetap tersedia.
-- `Code.gs` diperbarui dari Code(1).gs; kolom `category` ditambahkan di akhir sheet `shopping` secara otomatis saat inisialisasi/sinkronisasi. Data lama tidak dihapus.
-
-### Catatan pemasangan
-1. Backup spreadsheet sebelum deployment.
-2. Ganti isi Apps Script dengan `Code.gs` pada paket ini dan deploy versi baru.
-3. Upload isi folder project ke GitHub/Vercel.
-4. Buka menu Pengaturan dan jalankan sinkronisasi. Kolom kategori baru akan ditambahkan pada sheet `shopping` di ujung kanan.
-5. Uji tambah/edit daftar belanja dan filter sebelum dipakai operasional.
+## Mode koneksi API (Auto / Manual)
+- **Auto** membaca endpoint dari `config.js` yang dipublikasikan melalui Vercel.
+- **Manual** memungkinkan pengguna memasukkan URL Web App Apps Script berakhiran `/exec`.
+- Pilihan mode dan URL manual disimpan di localStorage perangkat/browser tersebut; pengaturan manual tidak otomatis berpindah ke perangkat lain.
+- Gunakan tombol **Simpan Mode & Tes Koneksi** untuk menerapkan pilihan dan menjalankan bootstrap.
+- Auto-sync berjalan setiap 10 detik saat aplikasi terlihat. Waktu sinkronisasi terakhir hanya berubah setelah bootstrap sukses.
+- Jika browser menghapus data situs/localStorage, pilihan Manual perlu dimasukkan kembali.
